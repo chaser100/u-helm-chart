@@ -414,6 +414,8 @@ envSecrets:
       secretName: example-external-secret
       secretKey: BAR
 
+externalSecrets: {}
+
 externalSecretHooks:
   # Opt in to the legacy automatic Helm hooks for ExternalSecret resources in extraManifests.
   enabled: false

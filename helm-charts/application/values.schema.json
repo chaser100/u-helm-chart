@@ -626,6 +626,40 @@
       "type": "object",
       "additionalProperties": true
     },
+    "externalSecrets": {
+      "description": "ExternalSecrets keyed by Kubernetes resource name. Use storeName and remoteKey to extract all properties, or supply a complete ESO spec.",
+      "type": "object",
+      "default": {},
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiVersion": { "type": "string", "pattern": "^external-secrets\\.io/v[0-9]+((alpha|beta)[0-9]+)?$", "default": "external-secrets.io/v1" },
+          "metadata": {
+            "type": "object",
+            "not": { "required": ["name"] },
+            "properties": {
+              "annotations": { "type": "object", "additionalProperties": { "type": "string" } },
+              "labels": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          },
+          "storeName": { "type": "string", "minLength": 1 },
+          "storeKind": { "enum": ["SecretStore", "ClusterSecretStore"], "default": "SecretStore" },
+          "remoteKey": { "type": "string", "minLength": 1 },
+          "spec": { "type": "object", "minProperties": 1, "additionalProperties": true }
+        },
+        "if": { "required": ["spec"] },
+        "then": { "not": { "anyOf": [
+          { "required": ["storeName"] }, { "required": ["storeKind"] }, { "required": ["remoteKey"] }
+        ] } },
+        "else": { "required": ["storeName", "remoteKey"] }
+      }
+    },
     "externalSecretHooks": {
       "description": "Legacy automatic Helm hook configuration for ExternalSecret resources in extraManifests.",
       "type": "object",

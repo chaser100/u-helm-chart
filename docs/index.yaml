@@ -6,6 +6,39 @@ entries:
       artifacthub.io/license: MIT
     apiVersion: v2
     appVersion: 0.1.6
+    created: "2026-12-03T11:54:42.894876061+03:00"
+    description: Universal Helm chart for deploying applications to Kubernetes
+    digest: eba5a2fcbd28b81e648a4ba150a3ae2dc9cf494a035d7b58cbd8bd2415a8d7b9
+    home: https://helm.networkcat89.com
+    icon: https://helm.networkcat89.com/favicon.svg
+    keywords:
+    - universal-helm-chart
+    - reusable-helm-chart
+    - generic-helm-chart
+    - application-helm-chart
+    - kubernetes
+    - helm
+    - gitops
+    - argocd
+    - gateway-api
+    - prometheus
+    - service-monitor
+    - observability
+    maintainers:
+    - email: v.lochashvili@protonmail.com
+      name: Vyacheslav Lochashvili
+    name: application
+    sources:
+    - https://github.com/chaser100/u-helm-chart
+    type: application
+    urls:
+    - https://chaser100.github.io/u-helm-chart/application-0.4.6.tgz
+    version: 0.4.6
+  - annotations:
+      artifacthub.io/displayName: Universal Helm Chart
+      artifacthub.io/license: MIT
+    apiVersion: v2
+    appVersion: 0.1.6
     created: "2026-09-23T12:17:00.227150635+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 3140055205b82408b0abdf7adc4bc68ccac9707c2c85ecc83c707f7180ff1886
@@ -680,4 +713,4 @@ entries:
     urls:
     - https://chaser100.github.io/u-helm-chart/application-0.1.0.tgz
     version: 0.1.0
-generated: "2026-09-23T12:17:00.205045393+03:00"
+generated: "2026-12-03T11:54:42.89348153+03:00"

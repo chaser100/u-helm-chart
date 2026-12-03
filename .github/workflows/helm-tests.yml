@@ -50,6 +50,26 @@ jobs:
             exit 1
           fi
 
+      - name: Check native ExternalSecrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          values_file="$CHART_PATH/tests/values-test-external-secrets.yaml"
+          helm template test "$CHART_PATH" | yq -N -o=json '.' | jq -se 'all(.kind != "ExternalSecret")'
+
+          expected_spec="$(yq -o=json '.externalSecrets.app-db.spec' "$values_file")"
+          helm template test "$CHART_PATH" -f "$values_file" --set externalSecretHooks.enabled=true \
+            --show-only templates/15_external-secrets.yaml | yq -N -o=json '.' | \
+            jq -se --argjson expected "$expected_spec" '
+              length == 2 and
+              all(.kind == "ExternalSecret" and .apiVersion == "external-secrets.io/v1" and .metadata.annotations["helm.sh/hook"] == null) and
+              any(.metadata.name == "app-config" and .spec == {
+                secretStoreRef: {name: "vault", kind: "SecretStore"},
+                dataFrom: [{extract: {key: "apps/example/config"}}]
+              }) and
+              any(.metadata.name == "app-db" and .metadata.annotations["argocd.argoproj.io/sync-wave"] == "-5"
+                and .metadata.labels.team == "backend" and .spec == $expected)'
+
       - name: Lint and template tested examples
         shell: bash
         run: |
