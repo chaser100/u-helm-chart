@@ -1076,6 +1076,34 @@ cronjob:
       memory: 512Mi
 ```
 
+## External Secrets
+
+`externalSecrets` is a map keyed by ExternalSecret resource name. Its default is `{}`. Before adding entries, install External Secrets Operator (ESO) and the ExternalSecret CRD. Configure a store with access to the provider key or supply the generator referenced by your spec.
+
+```yaml
+externalSecrets:
+  app-config:
+    storeName: vault
+    remoteKey: apps/example/config
+envFrom:
+  - secretRef:
+      name: app-config
+```
+
+This creates an ExternalSecret named `app-config`. ESO extracts all properties from the provider key into the same-named Kubernetes Secret, which the example Deployment reads through `envFrom`.
+
+| Entry field | Usage |
+|-------------|-------|
+| `storeName`, `remoteKey` | Required for the shorthand. Supply a store name and a provider key suitable for `dataFrom.extract`. |
+| `storeKind` | Defaults to `SecretStore` in the ExternalSecret namespace. Use `ClusterSecretStore` for a cluster-scoped store. |
+| `spec` | Complete ExternalSecret spec for the selected API version. Use this in place of all three shorthand fields. |
+| `apiVersion` | Defaults to `external-secrets.io/v1`. Select a different served version if needed. |
+| `metadata` | Optional Kubernetes metadata, including annotations and labels. The map key supplies the name. Custom labels override matching chart labels. |
+
+Use `spec` for key mappings, generators, rewrite rules, refresh settings, target templates and other fields supported by your installed CRD. Helm preserves ESO template expressions verbatim. See the [tested values](../helm-charts/application/tests/values-test-external-secrets.yaml) and the [ESO ExternalSecret API](https://external-secrets.io/latest/api/externalsecret/).
+
+Set Argo CD sync waves or Helm hooks explicitly in the entry's `metadata.annotations`. The legacy `externalSecretHooks.enabled` switch applies only to `extraManifests`. When migrating a resource, move its spec and metadata in the same values change so that Helm renders its name once. Use plain ESO expressions in the new entry if the old manifest escaped them for Helm's `tpl`.
+
 ## Extra Manifests
 
 Inject raw Kubernetes manifests for advanced use cases (e.g., ExternalSecrets, custom CRDs).

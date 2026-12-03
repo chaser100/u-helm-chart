@@ -111,6 +111,7 @@ The [`tests/` directory](helm-charts/application/tests/) contains tested, ready-
 - [Gateway API HTTPRoute](helm-charts/application/tests/values-test-route.yaml) and [advanced HTTPRoute](helm-charts/application/tests/values-test-route-advanced.yaml)
 - [Prometheus Operator ServiceMonitor](helm-charts/application/tests/values-test-servicemonitor.yaml)
 - [ExternalSecret lifecycle](helm-charts/application/tests/values-test-extra-manifests.yaml) and [opt-in Helm hooks](helm-charts/application/tests/values-test-external-secret-hooks.yaml)
+- [ExternalSecrets from a provider key or a complete ESO spec](helm-charts/application/tests/values-test-external-secrets.yaml)
 - [Jobs](helm-charts/application/tests/values-test-job.yaml) and [CronJobs](helm-charts/application/tests/values-test-cronjob.yaml)
 - [Storage and full configuration](helm-charts/application/tests/values-test-full.yaml)
 - [Sidecars](helm-charts/application/tests/values-test-sidecar.yaml)
@@ -132,6 +133,7 @@ See all tested configurations in [`helm-charts/application/tests/`](helm-charts/
 - [Sidecars](docs/configuration.md#sidecar-containers)
 - [Init containers](docs/configuration.md#init-containers)
 - [ExternalSecret and extra manifests](docs/configuration.md#extra-manifests)
+- [Configure External Secrets Operator resources](docs/configuration.md#external-secrets)
 - [Extra deployments](docs/configuration.md#extra-deployments)
 
 ## Features
@@ -153,6 +155,7 @@ See all tested configurations in [`helm-charts/application/tests/`](helm-charts/
 - Kubernetes 1.23+ for the complete built-in API set used by the chart, including `autoscaling/v2`
 - Gateway API CRDs and a compatible Gateway controller when `route.enabled=true`
 - Prometheus Operator ServiceMonitor CRD when `serviceMonitor.enabled=true`
+- External Secrets Operator and its ExternalSecret CRD when `externalSecrets` contains entries
 
 Gateway API and Prometheus Operator CRDs are not installed by this chart. Install and manage the required CRDs separately before enabling HTTPRoute or ServiceMonitor resources.
 

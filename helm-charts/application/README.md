@@ -17,6 +17,7 @@ A reusable universal Helm chart for deploying containerized applications to Kube
 - Kubernetes 1.23+ for the complete built-in API set
 - Gateway API CRDs when `route.enabled=true`
 - Prometheus Operator CRDs when `serviceMonitor.enabled=true`
+- External Secrets Operator and its ExternalSecret CRD when using `externalSecrets`
 
 Optional CRDs are not installed by this chart.
 
@@ -257,7 +258,20 @@ ingressPlain:
 
 The chart omits `appProtocol` when it is not configured for either Service type.
 
-### ExternalSecret Lifecycle
+### Sync a Kubernetes Secret with ESO
+
+With a configured SecretStore named `vault` in the release namespace, this imports all properties of the provider key into a Secret named `app-config`:
+
+```yaml
+externalSecrets:
+  app-config:
+    storeName: vault
+    remoteKey: apps/example/config
+```
+
+For individual keys, generators, refresh policies or target templates, supply a complete `spec` under the entry. ESO evaluates expressions such as `{{ .password }}`. Each entry defaults to `external-secrets.io/v1`. Set its `apiVersion` to a version served by your installed CRD. See the [tested values](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-external-secrets.yaml).
+
+### ExternalSecret Lifecycle in Extra Manifests
 
 `ExternalSecret` objects in `extraManifests` are ordinary resources by default. The chart does not add Helm hooks automatically.
 
