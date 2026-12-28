@@ -2,9 +2,7 @@ apiVersion: v2
 name: application
 description: Universal Helm chart for deploying applications to Kubernetes
 
-home: https://helm.networkcat89.com
-
-icon: https://helm.networkcat89.com/favicon.svg
+home: https://github.com/chaser100/u-helm-chart
 
 sources:
   - https://github.com/chaser100/u-helm-chart
@@ -19,17 +17,33 @@ keywords:
   - gitops
   - argocd
   - gateway-api
+  - httproute
+  - httproutepolicy
+  - kgateway
+  - networkpolicy
   - prometheus
   - service-monitor
   - observability
 
 type: application
 
-version: 0.4.6
+version: 0.4.7
 
 annotations:
   artifacthub.io/displayName: Universal Helm Chart
   artifacthub.io/license: MIT
+  artifacthub.io/links: |
+    - name: Configuration reference
+      url: https://github.com/chaser100/u-helm-chart/blob/main/docs/configuration.md
+    - name: Upgrade guide
+      url: https://github.com/chaser100/u-helm-chart/blob/main/docs/upgrading.md
+    - name: Tested examples
+      url: https://github.com/chaser100/u-helm-chart/tree/main/helm-charts/application/tests
+  artifacthub.io/changes: |
+    - kind: added
+      description: Configure multiple HTTPRoutes, controller-specific route policies and Kubernetes NetworkPolicies.
+    - kind: changed
+      description: Project links point to GitHub documentation and tested examples.
 
 appVersion: "0.1.6"
 

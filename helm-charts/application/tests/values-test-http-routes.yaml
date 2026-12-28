@@ -1,0 +1,55 @@
+service:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 80
+
+httpRoutes:
+  public:
+    gateway: edge
+    gatewayNamespace: gateways
+    sectionName: https
+    hostname: app.example.com
+    path: /api
+    timeouts:
+      request: 30s
+  internal:
+    gateway: private
+    rules:
+      - matches:
+          - path:
+              type: Exact
+              value: /health
+        backendRefs:
+          - name: health
+            port: 8081
+      - filters:
+          - type: RequestRedirect
+            requestRedirect:
+              scheme: https
+              statusCode: 301
+  canary:
+    metadata:
+      annotations:
+        argocd.argoproj.io/sync-wave: "2"
+      labels:
+        team: platform
+    spec:
+      parentRefs:
+        - name: edge
+        - name: private
+      hostnames:
+        - canary.example.com
+      rules:
+        - backendRefs:
+            - name: stable
+              port: 80
+              weight: 90
+            - name: candidate
+              port: 80
+              weight: 10
+  shared:
+    metadata:
+      namespace: gateways
+    gateway: edge
+    hostname: shared.example.com

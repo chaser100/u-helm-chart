@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.7] - 2026-12-28
+
+### Added
+- Named `httpRoutes` with generated Service backends, independent rules or complete Gateway API specs.
+- Named `httpRoutePolicies` for kgateway TrafficPolicy, APISIX HTTPRoutePolicy and other controller-specific CRDs.
+- Named `networkPolicies` with release Pod selectors or complete Kubernetes NetworkPolicy specs.
+- [Upgrade guide](docs/upgrading.md) for existing Helm and GitOps releases.
+
+### Changed
+- Project documentation and Artifact Hub links now point to GitHub.
+- Chart defaults and values schema include the networking maps, `deploymentDisable` and `startupProbe`.
+- `tolerations` defaults to an empty list. The chart still accepts the legacy empty object.
+- In simple routes, an explicit `route.hostname: ""` now omits `hostnames`. Set a hostname to restrict matches.
+
+### Fixed
+- The chart now preserves an explicit `route.backendWeight: 0` instead of replacing it with `1`.
+
 ## [0.4.6] - 2026-12-03
 
 ### Added
@@ -18,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.4] - 2026-09-22
 
 ### Added
-- README instructions for connecting AI agents to the hosted Universal Helm Chart MCP knowledge service
+- README instructions for AI agent configuration
 
 ### Fixed
 - `serviceAccount.create=false` now prevents ServiceAccount creation instead of rendering and attempting to manage the namespace `default` ServiceAccount
@@ -255,6 +272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[0.4.7]: https://github.com/chaser100/u-helm-chart/releases/tag/v0.4.7
 [0.4.6]: https://github.com/chaser100/u-helm-chart/releases/tag/v0.4.6
 [0.4.5]: https://github.com/chaser100/u-helm-chart/releases/tag/v0.4.5
 [0.4.4]: https://github.com/chaser100/u-helm-chart/releases/tag/v0.4.4

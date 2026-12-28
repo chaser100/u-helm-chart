@@ -258,7 +258,7 @@ An additional ingress resource with the same structure as the main ingress.
 
 ## Gateway API Route
 
-Creates a `gateway.networking.k8s.io/v1` `HTTPRoute`. The simple configuration routes one path to the Service created by this chart (`{{ include "application.fullname" . }}` on `service.port`). For multiple matches, filters, traffic splitting, custom backends, and other Gateway API options, provide the complete `HTTPRoute.spec` through `route.spec`.
+Use `route` for one `gateway.networking.k8s.io/v1` HTTPRoute or [httpRoutes](#multiple-httproutes) for named routes. The generated backend uses the chart fullname and the first `service.ports` entry, falling back to `service.port`.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -278,7 +278,7 @@ Creates a `gateway.networking.k8s.io/v1` `HTTPRoute`. The simple configuration r
 | `route.timeouts.backendRequest` | Maximum gateway-to-backend request duration (Gateway API Duration) | not set |
 
 `route.gateway` is required when `route.enabled: true` and `route.spec` is empty.
-`route` template is rendered only when deployment (and chart service) is enabled (`deploymentDisable: false`).
+The chart renders `route` when `route.enabled: true` and `deploymentDisable: false`. With `service.enabled: false`, provide a backend that already exists.
 
 ### Simple Example
 
@@ -326,7 +326,7 @@ route:
               value: /health
           - path:
               type: PathPrefix
-              value: /mcp
+              value: /api
         backendRefs:
           - group: ""
             kind: Service
@@ -336,6 +336,82 @@ route:
 ```
 
 When `route.spec` is non-empty, the chart renders it unchanged instead of generating a spec from the simple route fields. HTTPRoute metadata remains configurable through `route.name`, `route.labels`, and `route.annotations`. See the [advanced tested example](../helm-charts/application/tests/values-test-route-advanced.yaml).
+
+## Multiple HTTPRoutes
+
+`httpRoutes`, `httpRoutePolicies` and `networkPolicies` are independent maps. Each defaults to `{}`. Add one entry per resource, using its Kubernetes name as the map key. Each entry accepts `metadata`, including `namespace`, `annotations` and `labels`. Custom labels override matching chart labels. The release namespace applies by default.
+
+Install the Gateway API CRDs and a Gateway controller before deploying HTTPRoutes. You can combine `route` and `httpRoutes` as long as each HTTPRoute has a unique name within its namespace.
+
+```yaml
+httpRoutes:
+  app-public:
+    gateway: edge
+    gatewayNamespace: gateways
+    hostname: app.example.com
+  app-private:
+    gateway: internal
+    rules:
+      - matches:
+          - path: {type: Exact, value: /health}
+        backendRefs:
+          - name: health
+            port: 8081
+```
+
+| Route configuration | Behavior |
+|---|---|
+| `gateway` | Attach to this Gateway and forward `PathPrefix /` to the application Service. Without `hostname`, the route can match any hostname allowed by the listener. |
+| `gatewayNamespace`, `sectionName`, `hostname` | Optionally select the Gateway namespace, listener and hostname. |
+| `path`, `pathMatchType`, `backendWeight`, `timeouts` | Customize the generated rule. Weight defaults to 1. Set `timeouts.request` or `timeouts.backendRequest` where supported. |
+| `gateway` and `rules` | Supply complete HTTPRoute rules including backends or redirects. The chart generates the parent and optional hostname. |
+| `spec` | Supply the entire [HTTPRoute spec](https://gateway-api.sigs.k8s.io/reference/api-types/httproute/), including any parentRefs, hostnames, rules and extensions. |
+| `apiVersion` | Defaults to `gateway.networking.k8s.io/v1`. Select a version served by your cluster. |
+
+Use one rule source per route. The generated backend points to the chart Service in the release namespace. It uses the first entry in `service.ports` or falls back to `service.port`. If you place the HTTPRoute in another namespace with `metadata.namespace`, create a [ReferenceGrant](https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/) in the Service namespace to allow the reference.
+
+Named resources work with `deploymentDisable: true`. When the chart Service is disabled by that setting or by `service.enabled: false`, supply `rules` or `spec` with your own backends or redirects. See the [tested routes](../helm-charts/application/tests/values-test-http-routes.yaml).
+
+## HTTPRoute policies
+
+Install the selected controller and its policy CRD. Each `httpRoutePolicies` entry defaults to kgateway's `gateway.kgateway.dev/v1alpha1` `TrafficPolicy`. Set `routeName` to generate one `spec.targetRefs` entry for an HTTPRoute in the same namespace. The route can belong to another release.
+
+```yaml
+httpRoutePolicies:
+  app-header:
+    routeName: app-public
+    spec:
+      transformation:
+        response:
+          set:
+            - name: x-app
+              value: example
+```
+
+For a complete controller-specific policy, omit `routeName` and supply the native `spec`. Set `apiVersion` and `kind` together for other controllers. The chart preserves controller template expressions verbatim. See the [kgateway and APISIX HTTPRoutePolicy examples](../helm-charts/application/tests/values-test-http-route-policies.yaml).
+
+For a single [kgateway HTTPRoute rule](https://kgateway.dev/docs/envoy/latest/about/policies/trafficpolicy/), use `spec.targetRefs[].sectionName` to select the named rule. For an existing [`ExtensionRef` filter](../helm-charts/application/tests/values-test-kgateway-extension-ref.yaml), omit both `routeName` and `spec.targetRefs`. The filter references the policy by name.
+
+## Network policies
+
+Each `networkPolicies` entry creates a `networking.k8s.io/v1` NetworkPolicy. Use a network plugin that enforces NetworkPolicy. The short form uses the same selector as the Service. It also selects Job and CronJob Pods that carry the same labels. Each supplied direction adds its corresponding `policyTypes` entry, including when its rule list is empty.
+
+```yaml
+networkPolicies:
+  from-gateways:
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: gateways
+        ports:
+          - protocol: TCP
+            port: 80
+```
+
+This policy grants ingress to Pod port 80 from the `gateways` namespace. An empty list such as `egress: []` isolates the selected Pods for that direction and grants no traffic, including DNS. Grants from other matching policies still apply.
+
+Supply a complete `spec` for custom selectors and policy types. The chart requires an explicit `spec.podSelector` in this form. Use `podSelector: {}` only if you intend to select every Pod in the policy namespace. See [tested policies](../helm-charts/application/tests/values-test-network-policies.yaml) and [Kubernetes NetworkPolicy semantics](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
 
 ## Plain Ingress
 
@@ -682,7 +758,7 @@ volumeMounts:
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `nodeSelector` | Node selector labels | `[]` |
-| `tolerations` | Pod tolerations | `{}` |
+| `tolerations` | Pod tolerations | `[]` |
 | `affinity` | Pod affinity/anti-affinity rules | `{}` |
 
 ### Example

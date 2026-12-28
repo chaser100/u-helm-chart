@@ -1,0 +1,23 @@
+httpRoutes:
+  custom:
+    gateway: edge
+    hostname: custom.example.com
+    rules:
+      - filters:
+          - type: ExtensionRef
+            extensionRef:
+              group: gateway.kgateway.dev
+              kind: TrafficPolicy
+              name: response-headers
+        backendRefs:
+          - name: backend
+            port: 80
+
+httpRoutePolicies:
+  response-headers:
+    spec:
+      transformation:
+        response:
+          set:
+            - name: x-app
+              value: demo

@@ -5,6 +5,7 @@ A reusable universal Helm chart for deploying containerized applications to Kube
 ## Features
 
 - Deployments, Services, Ingress, and Gateway API HTTPRoutes
+- Kubernetes NetworkPolicy, kgateway TrafficPolicy and controller-specific HTTPRoutePolicy resources
 - Jobs, CronJobs, and Horizontal Pod Autoscaling
 - ConfigMaps, Secrets, arbitrary volumes, and PersistentVolumeClaims
 - Init containers, sidecars, lifecycle hooks, and custom manifests
@@ -15,7 +16,9 @@ A reusable universal Helm chart for deploying containerized applications to Kube
 
 - Helm 3
 - Kubernetes 1.23+ for the complete built-in API set
-- Gateway API CRDs when `route.enabled=true`
+- Gateway API CRDs and a compatible controller for `route` or `httpRoutes`
+- The selected controller's policy CRD for `httpRoutePolicies`
+- A network plugin that enforces Kubernetes NetworkPolicy for `networkPolicies`
 - Prometheus Operator CRDs when `serviceMonitor.enabled=true`
 - External Secrets Operator and its ExternalSecret CRD when using `externalSecrets`
 
@@ -49,7 +52,7 @@ ingress:
           pathType: Prefix
 ```
 
-Install or upgrade the application:
+For an existing release, read the [upgrade guide](https://github.com/chaser100/u-helm-chart/blob/main/docs/upgrading.md) before changing versions. Use this command when `values.yaml` contains all intended overrides:
 
 ```bash
 helm upgrade --install my-app universal/application \
@@ -69,55 +72,6 @@ helm upgrade --install my-app universal/application \
   --create-namespace \
   -f values.yaml
 ```
-
-## Connect an AI Agent with MCP
-
-The project provides a hosted MCP knowledge service for AI-assisted chart configuration. It does not install anything into your Kubernetes cluster. The chart source of truth remains [chaser100/u-helm-chart](https://github.com/chaser100/u-helm-chart).
-
-Server details:
-
-- Endpoint: `https://helm.networkcat89.com/mcp`
-- Transport: MCP Streamable HTTP
-- Protocol version: `2025-06-18`
-- Server name: `helm-networkcat89`
-- Authentication: anonymous read access; write tools require an operator-provided Bearer token
-
-Cursor and compatible MCP clients can use:
-
-```json
-{
-  "mcpServers": {
-    "helm-networkcat89": {
-      "url": "https://helm.networkcat89.com/mcp"
-    }
-  }
-}
-```
-
-Check index freshness and list the available tools:
-
-```bash
-curl -sS https://helm.networkcat89.com/healthz
-
-curl -sS https://helm.networkcat89.com/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
-```
-
-Anonymous read tools include:
-
-- `search_docs` for chart documentation
-- `get_values_schema` and `explain_value` for values configuration
-- `list_examples` and `get_example` for published examples
-- `get_checklist` for the production checklist
-- `list_shapes` and `get_shape` for workload shapes
-- `resolve_resource` for `helm://...` resources
-
-MCP resources are available through `resources/list` and `resources/read`. Authenticated write tools include `propose_improvement` and `open_feature_branch_pr`, which create GitHub issues or `mcp/**` pull requests.
-
-Discovery metadata is published at [`/llms.txt`](https://helm.networkcat89.com/llms.txt). Non-MCP clients can use the OpenAPI read interface described by [`/openapi.json`](https://helm.networkcat89.com/openapi.json); its `operationId` values match the MCP tool names.
-
-See [Connect an agent](https://helm.networkcat89.com/docs/connect-agent/) for the handshake example and setup instructions for Cursor, Claude, and generic HTTP MCP clients.
 
 ## Common Use Cases
 
@@ -222,6 +176,51 @@ route:
 ```
 
 When `route.spec` is non-empty, it replaces the spec generated from `route.gateway`, `route.hostname`, `route.path`, and the other simple route fields. HTTPRoute metadata still comes from `route.name`, `route.labels`, and `route.annotations`.
+
+### Multiple HTTPRoutes and policies
+
+Each map key names a resource. All three maps default to `{}`. This example sends two hostnames to the application Service and sets a response header on the public route through kgateway.
+
+```yaml
+httpRoutes:
+  public:
+    gateway: edge
+    hostname: app.example.com
+  internal:
+    gateway: private
+    hostname: internal.example.com
+    path: /api
+
+httpRoutePolicies:
+  public-header:
+    routeName: public
+    spec:
+      transformation:
+        response:
+          set:
+            - name: x-app
+              value: example
+```
+
+The generated backend uses the chart Service in the release namespace. An HTTPRoute in another namespace needs a [ReferenceGrant](https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/) in the Service namespace. Set `rules` to supply your own backends or redirects, or `spec` for a complete HTTPRoute spec. Choose one of these forms if the chart Service is disabled.
+
+Policy entries default to kgateway `TrafficPolicy`. For APISIX `HTTPRoutePolicy` or other CRDs, set both `apiVersion` and `kind`. Omit `routeName` when the spec includes its own attachment or a kgateway `ExtensionRef` filter references the policy.
+
+### Kubernetes NetworkPolicy
+
+This example allows ingress from Pods in the `gateways` namespace to Pods matching the chart selector. Other policies can also grant access.
+
+```yaml
+networkPolicies:
+  from-gateways:
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: gateways
+```
+
+Specify `ingress`, `egress` or both. A complete `spec` requires an explicit `podSelector`. Use `podSelector: {}` only to select every Pod in the namespace. See the [networking reference](https://github.com/chaser100/u-helm-chart/blob/main/docs/configuration.md#multiple-httproutes).
 
 ### Service Application Protocol
 
@@ -380,6 +379,7 @@ serviceMonitor:
 - [Plain Ingress](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-ingress-plain.yaml)
 - [Extra Ingress](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-ingress-extra.yaml)
 - [Gateway API HTTPRoute](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-route.yaml) and [advanced HTTPRoute](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-route-advanced.yaml)
+- [Multiple HTTPRoutes](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-http-routes.yaml), [route policies](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-http-route-policies.yaml) and [NetworkPolicies](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-network-policies.yaml)
 - [Autoscaling](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-autoscaling.yaml)
 - [Jobs](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-job.yaml) and [CronJobs](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-cronjob.yaml)
 - [Persistent storage and full configuration](https://github.com/chaser100/u-helm-chart/blob/main/helm-charts/application/tests/values-test-full.yaml)
@@ -391,10 +391,8 @@ serviceMonitor:
 
 ## Documentation
 
-- [Configuration reference](https://helm.networkcat89.com/docs)
-- [Connect an AI agent via MCP](https://helm.networkcat89.com/docs/connect-agent/)
-- [Tested examples](https://helm.networkcat89.com/examples)
-- [Interactive playground](https://helm.networkcat89.com/playground)
+- [Configuration reference](https://github.com/chaser100/u-helm-chart/blob/main/docs/configuration.md)
+- [Tested examples](https://github.com/chaser100/u-helm-chart/tree/main/helm-charts/application/tests)
 - [Source repository](https://github.com/chaser100/u-helm-chart)
 
 ## Uninstall

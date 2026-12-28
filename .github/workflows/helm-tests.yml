@@ -44,11 +44,94 @@ jobs:
         run: |
           set -euo pipefail
           helm lint "$CHART_PATH" --strict
+          yq -o=json '.' "$CHART_PATH/values.yaml" | jq -e --slurpfile schema "$CHART_PATH/values.schema.json" \
+            'keys == ($schema[0].properties | keys)'
 
           if helm template test "$CHART_PATH" | grep -q '^kind: ServiceMonitor$'; then
             echo "ServiceMonitor must not render with default values" >&2
             exit 1
           fi
+
+      - name: Check HTTPRoutes and network policies
+        shell: bash
+        run: |
+          set -euo pipefail
+          helm template test "$CHART_PATH" | yq -N -o=json '.' | jq -se '
+            all(.kind != "HTTPRoute" and .kind != "TrafficPolicy" and .kind != "HTTPRoutePolicy" and .kind != "NetworkPolicy")'
+
+          routes="$CHART_PATH/tests/values-test-http-routes.yaml"
+          policies="$CHART_PATH/tests/values-test-http-route-policies.yaml"
+          network="$CHART_PATH/tests/values-test-network-policies.yaml"
+          helm template test "$CHART_PATH" -n apps -f "$routes" -f "$policies" -f "$network" \
+            --set route.enabled=true,route.gateway=legacy,route.name=shared --set nameOverride=api | yq -N -o=json '.' | \
+            jq -se --argjson routes "$(yq -o=json '.httpRoutes' "$routes")" \
+              --argjson policies "$(yq -o=json '.httpRoutePolicies' "$policies")" \
+              --argjson network "$(yq -o=json '.networkPolicies' "$network")" '
+              def resource($kind; $name): map(select(.kind == $kind and .metadata.name == $name)) | first;
+              (map(select(.kind == "HTTPRoute")) | length == 5) and
+              any(.kind == "HTTPRoute" and .metadata.name == "shared" and .metadata.namespace == null and
+                .spec.parentRefs[0].name == "legacy") and
+              any(.kind == "HTTPRoute" and .metadata.name == "shared" and .metadata.namespace == "gateways" and
+                .spec.rules[0].backendRefs[0].namespace == "apps") and
+              (resource("HTTPRoute"; "public").spec.rules[0].backendRefs[0] |
+                .name == "test" and .port == 8080 and .namespace == null) and
+              (resource("HTTPRoute"; "internal").spec.rules == $routes.internal.rules) and
+              (resource("HTTPRoute"; "canary") | .spec == $routes.canary.spec and .metadata.labels.team == "platform") and
+              (resource("TrafficPolicy"; "response-header").spec |
+                .targetRefs == [{group:"gateway.networking.k8s.io", kind:"HTTPRoute", name:"public"}] and
+                .transformation == $policies["response-header"].spec.transformation) and
+              (resource("HTTPRoutePolicy"; "priority") |
+                .apiVersion == $policies.priority.apiVersion and .spec == $policies.priority.spec) and
+              (resource("NetworkPolicy"; "from-gateways").spec |
+                .podSelector.matchLabels == {"app.kubernetes.io/name":"api","app.kubernetes.io/instance":"test"} and
+                .policyTypes == ["Ingress"] and .ingress == $network["from-gateways"].ingress) and
+              (resource("NetworkPolicy"; "block-egress").spec == $network["block-egress"].spec) and
+              (resource("NetworkPolicy"; "worker-egress").spec == $network["worker-egress"].spec)'
+
+          helm template test "$CHART_PATH" --set deploymentDisable=true \
+            --set-json 'networkPolicies={"isolated":{"ingress":[],"egress":[]}}' \
+            --set-json 'httpRoutes={"edge":{"spec":{"parentRefs":[{"name":"edge"}]}}}' | \
+            yq -N -o=json '.' | jq -se '
+              any(.kind == "NetworkPolicy" and .spec.policyTypes == ["Ingress","Egress"] and .spec.ingress == [] and .spec.egress == []) and
+              any(.kind == "HTTPRoute" and .metadata.name == "edge" and .spec.rules == null)'
+
+          helm template test "$CHART_PATH" --set route.enabled=true,route.gateway=edge,route.backendWeight=0 \
+            -f "$CHART_PATH/tests/values-test-kgateway-extension-ref.yaml" | \
+            yq -N -o=json '.' | jq -se '
+              any(.kind == "HTTPRoute" and .metadata.name == "test" and .spec.rules[0].backendRefs[0].weight == 0) and
+              any(.kind == "HTTPRoute" and .spec.rules[0].filters[0].extensionRef.name == "response-headers") and
+              any(.kind == "TrafficPolicy" and .metadata.name == "response-headers" and .spec.targetRefs == null)'
+
+          for invalid in \
+            'httpRoutes={"edge":{"rules":[]}}' \
+            'httpRoutes={"edge":{"gateway":"gw","path":"relative"}}' \
+            'httpRoutes={"edge":{"gateway":"gw","spec":{"rules":[]}}}' \
+            'httpRoutePolicies={"missing-target":{"apiVersion":"apisix.apache.org/v1alpha1","kind":"HTTPRoutePolicy","spec":{"priority":1}}}' \
+            'httpRoutePolicies={"missing-api":{"kind":"HTTPRoutePolicy","routeName":"edge","spec":{"priority":1}}}' \
+            'httpRoutePolicies={"headers":{"routeName":"edge","spec":{"targetRefs":[]}}}' \
+            'networkPolicies={"unsafe":{"spec":{"ingress":[]}}}' \
+            'networkPolicies={"unsafe":{"spec":{"podSelector":{"matchLabel":{"app":"test"}}}}}' \
+            'networkPolicies={"unsafe":{"spec":{"podSelector":{"matchExpressions":[{"key":"app","operator":"In"}]}}}}' \
+            'networkPolicies={"unsafe":{"ingress":[{"form":[]}]}}' \
+            'networkPolicies={"empty":{}}'; do
+            if helm template test "$CHART_PATH" --set-json "$invalid" >/dev/null 2>&1; then
+              echo "Expected values validation to reject $invalid" >&2
+              exit 1
+            fi
+          done
+
+          if helm template test "$CHART_PATH" --set service.enabled=false,httpRoutes.edge.gateway=gw >/dev/null 2>&1; then
+            echo "Generated HTTPRoute backends need a chart-managed Service" >&2
+            exit 1
+          fi
+
+          if helm template test "$CHART_PATH" -f "$routes" --set route.enabled=true,route.gateway=edge,route.name=public >/dev/null 2>&1; then
+            echo "Duplicate HTTPRoute names must fail rendering" >&2
+            exit 1
+          fi
+
+          helm template test "$CHART_PATH" --set job.enabled=true --set-string job.ttlSecondsAfterFinished=60 \
+            --show-only templates/3_job.yaml | yq -e '.spec.ttlSecondsAfterFinished == 60'
 
       - name: Check native ExternalSecrets
         shell: bash

@@ -5,21 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-compatible-blue)](https://kubernetes.io/)
 
-🌐 **Website:** https://helm.networkcat89.com
-
-📖 **Documentation:** https://helm.networkcat89.com/docs
-
-🎮 **Playground:** https://helm.networkcat89.com/playground
-
-⭐ **Examples:** https://helm.networkcat89.com/examples
-
-🤖 **MCP for AI agents:** https://helm.networkcat89.com/docs/connect-agent/
+[Configuration](docs/configuration.md) · [Tested examples](helm-charts/application/tests/) · [Artifact Hub](https://artifacthub.io/packages/helm/universal-helm-chart/application)
 
 A reusable, production-ready universal Helm chart for deploying applications to Kubernetes.
 
 Universal Helm Chart is a generic Helm chart and reusable application Helm chart for Kubernetes. Deploy different containerized applications with one configurable chart instead of maintaining a separate chart for every service.
 
-It supports Deployments with configurable rollout strategies, Services, Ingress, Gateway API HTTPRoutes, Prometheus Operator ServiceMonitors, Jobs, CronJobs, autoscaling, ConfigMaps, Secrets, persistent volumes, init containers, sidecars, custom Kubernetes manifests, and more.
+Configure Gateway API HTTPRoutes, kgateway TrafficPolicy, APISIX HTTPRoutePolicy and Kubernetes NetworkPolicy alongside your application in `values.yaml`.
 
 ## Quick Start
 
@@ -33,55 +25,6 @@ helm upgrade --install my-app universal/application \
   --set image=nginx \
   --set imageTag=1.27
 ```
-
-## Connect an AI Agent with MCP
-
-The project provides a hosted MCP knowledge service for AI-assisted chart configuration. It does not install anything into your Kubernetes cluster. The chart source of truth remains [chaser100/u-helm-chart](https://github.com/chaser100/u-helm-chart).
-
-Server details:
-
-- Endpoint: `https://helm.networkcat89.com/mcp`
-- Transport: MCP Streamable HTTP
-- Protocol version: `2025-06-18`
-- Server name: `helm-networkcat89`
-- Authentication: anonymous read access; write tools require an operator-provided Bearer token
-
-Cursor and compatible MCP clients can use:
-
-```json
-{
-  "mcpServers": {
-    "helm-networkcat89": {
-      "url": "https://helm.networkcat89.com/mcp"
-    }
-  }
-}
-```
-
-Check index freshness and list the available tools:
-
-```bash
-curl -sS https://helm.networkcat89.com/healthz
-
-curl -sS https://helm.networkcat89.com/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
-```
-
-Anonymous read tools include:
-
-- `search_docs` for chart documentation
-- `get_values_schema` and `explain_value` for values configuration
-- `list_examples` and `get_example` for published examples
-- `get_checklist` for the production checklist
-- `list_shapes` and `get_shape` for workload shapes
-- `resolve_resource` for `helm://...` resources
-
-MCP resources are available through `resources/list` and `resources/read`. Authenticated write tools include `propose_improvement` and `open_feature_branch_pr`, which create GitHub issues or `mcp/**` pull requests.
-
-Discovery metadata is published at [`/llms.txt`](https://helm.networkcat89.com/llms.txt). Non-MCP clients can use the OpenAPI read interface described by [`/openapi.json`](https://helm.networkcat89.com/openapi.json); its `operationId` values match the MCP tool names.
-
-See [Connect an agent](https://helm.networkcat89.com/docs/connect-agent/) for the handshake example and setup instructions for Cursor, Claude, and generic HTTP MCP clients.
 
 ## Why Use This Chart?
 
@@ -109,6 +52,7 @@ The [`tests/` directory](helm-charts/application/tests/) contains tested, ready-
 - [Deployment strategy](helm-charts/application/tests/values-test-deployment-strategy.yaml)
 - [Ingress](helm-charts/application/tests/values-test-ingress.yaml), [plain Ingress](helm-charts/application/tests/values-test-ingress-plain.yaml), and [extra Ingress](helm-charts/application/tests/values-test-ingress-extra.yaml)
 - [Gateway API HTTPRoute](helm-charts/application/tests/values-test-route.yaml) and [advanced HTTPRoute](helm-charts/application/tests/values-test-route-advanced.yaml)
+- [Multiple HTTPRoutes](helm-charts/application/tests/values-test-http-routes.yaml), [route policies](helm-charts/application/tests/values-test-http-route-policies.yaml) and [NetworkPolicies](helm-charts/application/tests/values-test-network-policies.yaml)
 - [Prometheus Operator ServiceMonitor](helm-charts/application/tests/values-test-servicemonitor.yaml)
 - [ExternalSecret lifecycle](helm-charts/application/tests/values-test-extra-manifests.yaml) and [opt-in Helm hooks](helm-charts/application/tests/values-test-external-secret-hooks.yaml)
 - [ExternalSecrets from a provider key or a complete ESO spec](helm-charts/application/tests/values-test-external-secrets.yaml)
@@ -122,11 +66,12 @@ See all tested configurations in [`helm-charts/application/tests/`](helm-charts/
 
 - [Why this chart?](docs/why-this-chart.md)
 - [Configuration reference](docs/configuration.md)
-- [Connect an AI agent via MCP](https://helm.networkcat89.com/docs/connect-agent/)
+- [Upgrade guide](docs/upgrading.md)
 - [Deployment strategy](docs/configuration.md#deployment-strategy)
 - [Ingress](docs/configuration.md#ingress)
 - [Plain Ingress](docs/configuration.md#plain-ingress)
-- [Gateway API](docs/configuration.md#gateway-api-route)
+- [Gateway API](docs/configuration.md#gateway-api-route), [multiple routes](docs/configuration.md#multiple-httproutes) and [route policies](docs/configuration.md#httproute-policies)
+- [Network policies](docs/configuration.md#network-policies)
 - [Jobs](docs/configuration.md#job)
 - [CronJobs](docs/configuration.md#cronjob)
 - [Persistent storage](docs/configuration.md#persistentvolumeclaims)
@@ -153,11 +98,13 @@ See all tested configurations in [`helm-charts/application/tests/`](helm-charts/
 
 - Helm 3
 - Kubernetes 1.23+ for the complete built-in API set used by the chart, including `autoscaling/v2`
-- Gateway API CRDs and a compatible Gateway controller when `route.enabled=true`
+- Gateway API CRDs and a compatible controller for `route` or `httpRoutes`
+- The selected controller's policy CRD for `httpRoutePolicies`
+- A network plugin that enforces Kubernetes NetworkPolicy for `networkPolicies`
 - Prometheus Operator ServiceMonitor CRD when `serviceMonitor.enabled=true`
 - External Secrets Operator and its ExternalSecret CRD when `externalSecrets` contains entries
 
-Gateway API and Prometheus Operator CRDs are not installed by this chart. Install and manage the required CRDs separately before enabling HTTPRoute or ServiceMonitor resources.
+Install the CRDs for the features you enable before installing the chart.
 
 ## Installation
 
@@ -192,7 +139,7 @@ ingress:
 
 ### Install or Upgrade
 
-Use the same idempotent command for the initial installation and later upgrades:
+For an existing release, check the [upgrade guide](docs/upgrading.md) before changing versions. The following command assumes `values.yaml` contains all intended overrides:
 
 ```bash
 helm upgrade --install my-app universal/application \
@@ -220,6 +167,8 @@ helm uninstall my-app --namespace my-app
 ```
 
 ## Configuration
+
+Use `httpRoutes`, `httpRoutePolicies` and `networkPolicies` to define resources by name. Each map defaults to `{}`. Start with a Gateway name to route traffic to the application Service, or supply a full `spec` for each resource. See the [networking reference](docs/configuration.md#multiple-httproutes).
 
 The complete parameter reference and examples live in [Configuration](docs/configuration.md). Prefer the tested files in [`helm-charts/application/tests/`](helm-charts/application/tests/) when starting a new deployment.
 

@@ -1,48 +1,70 @@
-{{- if and .Values.route.enabled (not (default false .Values.deploymentDisable)) -}}
-apiVersion: gateway.networking.k8s.io/v1
+{{- define "application.httpRoute" }}
+{{- $route := .route }}
+{{- $namespace := default .root.Release.Namespace .metadata.namespace }}
+---
+apiVersion: {{ default "gateway.networking.k8s.io/v1" .apiVersion }}
 kind: HTTPRoute
 metadata:
-  name: {{ default (include "application.fullname" .) .Values.route.name }}
-  labels:
-    {{- include "application.labels" . | nindent 4 }}
-    {{- with .Values.route.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
-  {{- with .Values.route.annotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-{{- with .Values.route.spec }}
+  {{- include "application.networkMetadata" . | nindent 2 }}
 spec:
+  {{- with $route.spec }}
   {{- toYaml . | nindent 2 }}
-{{- else }}
-spec:
+  {{- else }}
   parentRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      name: {{ required "route.gateway is required when route.enabled=true" .Values.route.gateway }}
-      {{- with .Values.route.gatewayNamespace }}
-      namespace: {{ . }}
+      name: {{ required (printf "HTTPRoute %s requires gateway or spec" .name) $route.gateway | quote }}
+      {{- with $route.gatewayNamespace }}
+      namespace: {{ . | quote }}
       {{- end }}
-      {{- with .Values.route.sectionName }}
-      sectionName: {{ . }}
+      {{- with $route.sectionName }}
+      sectionName: {{ . | quote }}
       {{- end }}
+  {{- with $route.hostname }}
   hostnames:
-    - {{ .Values.route.hostname | quote }}
+    - {{ . | quote }}
+  {{- end }}
   rules:
+    {{- with .rules }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
+    {{- if and (not .legacy) (or .root.Values.deploymentDisable (not .root.Values.service.enabled)) }}
+      {{- fail (printf "httpRoutes.%s needs rules or spec with an explicit backend or redirect when the chart Service is disabled" .name) }}
+    {{- end }}
     - matches:
         - path:
-            type: {{ default "PathPrefix" .Values.route.pathMatchType }}
-            value: {{ default "/" .Values.route.path }}
-      {{- with .Values.route.timeouts }}
+            type: {{ default "PathPrefix" $route.pathMatchType }}
+            value: {{ default "/" $route.path | quote }}
+      {{- with $route.timeouts }}
       timeouts:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       backendRefs:
         - group: ""
           kind: Service
-          name: {{ include "application.fullname" . }}
-          port: {{ include "application.servicePort" . }}
-          weight: {{ default 1 .Values.route.backendWeight }}
+          name: {{ include "application.fullname" .root | quote }}
+          {{- if ne $namespace .root.Release.Namespace }}
+          namespace: {{ .root.Release.Namespace | quote }}
+          {{- end }}
+          port: {{ include "application.servicePort" .root }}
+          weight: {{ dig "backendWeight" 1 $route }}
+    {{- end }}
+  {{- end }}
 {{- end }}
+
+{{- $legacyEnabled := and .Values.route.enabled (not .Values.deploymentDisable) }}
+{{- $legacyName := default (include "application.fullname" .) .Values.route.name }}
+{{- if $legacyEnabled }}
+  {{- $metadata := pick .Values.route "labels" }}
+  {{- with .Values.route.annotations }}
+    {{- $_ := set $metadata "annotations" . }}
+  {{- end }}
+  {{- include "application.httpRoute" (dict "root" $ "name" $legacyName "metadata" $metadata "route" .Values.route "legacy" true) }}
+{{- end }}
+{{- range $name, $route := .Values.httpRoutes }}
+  {{- $metadata := default dict $route.metadata }}
+  {{- if and $legacyEnabled (eq $name $legacyName) (eq (default $.Release.Namespace $metadata.namespace) $.Release.Namespace) }}
+    {{- fail (printf "route and httpRoutes both define HTTPRoute %q in namespace %q" $name $.Release.Namespace) }}
+  {{- end }}
+  {{- include "application.httpRoute" (dict "root" $ "name" $name "metadata" $metadata "route" $route "rules" $route.rules "apiVersion" $route.apiVersion) }}
 {{- end }}
