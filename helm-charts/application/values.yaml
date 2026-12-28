@@ -1,5 +1,6 @@
 ---
 replicaCount: 1
+deploymentDisable: false
 
 imagePullPolicy: Always
 
@@ -126,6 +127,10 @@ route:
   #  request: 75s
   #  backendRequest: 75s
 
+httpRoutes: {}
+httpRoutePolicies: {}
+networkPolicies: {}
+
 extra:
   ingress:
     enabled: false
@@ -225,6 +230,7 @@ livenessProbe: {}
 #  httpGet:
 #    path: /
 #    port: http
+startupProbe: {}
 readinessProbe: {}
 #  httpGet:
 #    path: /
@@ -306,7 +312,7 @@ volumeMounts: []
 nodeSelector: {}
 #  node-role.kubernetes.io/app: ""
 
-tolerations: {}
+tolerations: []
 #  - key: "node-role.kubernetes.io/app"
 #    operator: "Exists"
 #    effect: "NoSchedule"

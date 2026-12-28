@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
-  "$id": "https://helm.networkcat89.com/schemas/application-values.schema.json",
+  "$id": "https://raw.githubusercontent.com/chaser100/u-helm-chart/main/helm-charts/application/values.schema.json",
   "title": "Universal Helm Chart values",
   "description": "Configuration schema for the reusable Universal Helm Chart.",
   "type": "object",
@@ -375,14 +375,263 @@
         }
       }
     },
+    "httpRoutes": {
+      "description": "Named Gateway API HTTPRoutes. Provide a gateway with optional rules or a complete spec.",
+      "type": "object",
+      "default": {},
+      "propertyNames": { "$ref": "#/definitions/resourceName" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metadata": {
+            "$ref": "#/definitions/networkMetadata"
+          },
+          "apiVersion": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^gateway\\.networking\\.k8s\\.io/v[0-9]+((alpha|beta)[0-9]+)?$",
+            "default": "gateway.networking.k8s.io/v1"
+          },
+          "gateway": {
+            "$ref": "#/definitions/resourceName"
+          },
+          "gatewayNamespace": {
+            "$ref": "#/definitions/namespace"
+          },
+          "sectionName": {
+            "$ref": "#/definitions/resourceName"
+          },
+          "hostname": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "default": "/"
+          },
+          "pathMatchType": {
+            "type": "string",
+            "enum": [
+              "PathPrefix",
+              "Exact",
+              "RegularExpression"
+            ],
+            "default": "PathPrefix"
+          },
+          "backendWeight": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "default": 1
+          },
+          "timeouts": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "minItems": 1,
+            "description": "Complete rules including their backends or redirects."
+          },
+          "spec": {
+            "type": "object",
+            "additionalProperties": true,
+            "minProperties": 1,
+            "properties": {
+              "hostnames": { "type": "array", "items": { "type": "string" } },
+              "parentRefs": { "type": "array", "items": { "type": "object", "required": ["name"] } },
+              "rules": { "type": "array", "items": { "type": "object" } }
+            },
+            "description": "Complete HTTPRoute spec, including parentRefs, hostnames and rules."
+          }
+        },
+        "if": { "required": ["spec"] },
+        "then": {
+          "not": {
+            "anyOf": [
+              { "required": ["gateway"] },
+              { "required": ["gatewayNamespace"] },
+              { "required": ["sectionName"] },
+              { "required": ["hostname"] },
+              { "required": ["rules"] },
+              { "required": ["path"] },
+              { "required": ["pathMatchType"] },
+              { "required": ["backendWeight"] },
+              { "required": ["timeouts"] }
+            ]
+          }
+        },
+        "else": {
+          "required": ["gateway"],
+          "if": { "required": ["rules"] },
+          "then": {
+            "not": {
+              "anyOf": [
+                { "required": ["path"] },
+                { "required": ["pathMatchType"] },
+                { "required": ["backendWeight"] },
+                { "required": ["timeouts"] }
+              ]
+            }
+          },
+          "else": {
+            "if": { "properties": { "pathMatchType": { "enum": ["Exact", "PathPrefix"] } } },
+            "then": { "properties": { "path": { "pattern": "^/" } } }
+          }
+        }
+      }
+    },
+    "httpRoutePolicies": {
+      "description": "Named policies for HTTPRoutes. Defaults to kgateway TrafficPolicy. Override apiVersion and kind for another controller.",
+      "type": "object",
+      "default": {},
+      "propertyNames": { "$ref": "#/definitions/resourceName" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metadata": {
+            "$ref": "#/definitions/networkMetadata"
+          },
+          "apiVersion": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z0-9.-]+/[a-zA-Z0-9]+$",
+            "default": "gateway.kgateway.dev/v1alpha1"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+            "default": "TrafficPolicy"
+          },
+          "routeName": {
+            "allOf": [{ "$ref": "#/definitions/resourceName" }],
+            "description": "Generate a single HTTPRoute targetRefs entry in the policy namespace."
+          },
+          "spec": {
+            "type": "object",
+            "additionalProperties": true,
+            "minProperties": 1,
+            "description": "Controller-specific policy spec. Omit routeName for native attachment fields or a kgateway policy referenced by an HTTPRoute ExtensionRef."
+          }
+        },
+        "required": ["spec"],
+        "dependencies": {
+          "apiVersion": ["kind"],
+          "kind": ["apiVersion"]
+        },
+        "if": { "required": ["routeName"] },
+        "then": {
+          "properties": {
+            "spec": {
+              "not": {
+                "anyOf": [
+                  { "required": ["targetRefs"] },
+                  { "required": ["targetRef"] },
+                  { "required": ["targetSelectors"] },
+                  { "required": ["targetSelector"] }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "networkPolicies": {
+      "description": "Named networking.k8s.io/v1 NetworkPolicies. Specify ingress or egress for release pods, or a full spec for custom selectors.",
+      "type": "object",
+      "default": {},
+      "propertyNames": { "$ref": "#/definitions/resourceName" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metadata": {
+            "$ref": "#/definitions/networkMetadata"
+          },
+          "ingress": {
+            "allOf": [{ "$ref": "#/definitions/networkIngress" }],
+            "description": "Ingress rules for pods matching the chart selector. An empty array grants no ingress."
+          },
+          "egress": {
+            "allOf": [{ "$ref": "#/definitions/networkEgress" }],
+            "description": "Egress rules for pods matching the chart selector. An empty array grants no egress."
+          },
+          "spec": {
+            "type": "object",
+            "required": ["podSelector"],
+            "additionalProperties": false,
+            "description": "Complete NetworkPolicy spec. An empty podSelector selects all pods in the namespace.",
+            "properties": {
+              "podSelector": { "$ref": "#/definitions/networkSelector" },
+              "policyTypes": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "Ingress",
+                    "Egress"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "ingress": { "$ref": "#/definitions/networkIngress" },
+              "egress": { "$ref": "#/definitions/networkEgress" }
+            }
+          }
+        },
+        "if": { "required": ["spec"] },
+        "then": {
+          "not": {
+            "anyOf": [
+              { "required": ["ingress"] },
+              { "required": ["egress"] }
+            ]
+          }
+        },
+        "else": {
+          "anyOf": [
+            { "required": ["ingress"] },
+            { "required": ["egress"] }
+          ]
+        }
+      }
+    },
     "extra": {
       "description": "Additional chart features, including a secondary Ingress.",
       "type": "object",
+      "properties": {
+        "ingress": { "$ref": "#/definitions/ingress" }
+      },
       "additionalProperties": true
     },
     "job": {
       "description": "One-time Job configuration.",
-      "$ref": "#/definitions/batchWorkload"
+      "allOf": [
+        { "$ref": "#/definitions/batchWorkload" }
+      ],
+      "properties": {
+        "nameOverride": { "type": "string", "default": "" },
+        "fullnameOverride": { "type": "string", "default": "" },
+        "annotations": { "type": "object", "default": {} },
+        "podAnnotations": { "type": "object", "default": {} },
+        "extraLabels": { "type": "object", "default": {} },
+        "serviceAccountName": { "type": "string", "default": "" },
+        "serviceAccountAnnotations": { "type": "object", "default": {} },
+        "ttlSecondsAfterFinished": {
+          "type": ["integer", "string", "null"],
+          "minimum": 0,
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "default": null
+        }
+      }
     },
     "cronjob": {
       "description": "Scheduled CronJob configuration.",
@@ -566,7 +815,8 @@
       "default": {}
     },
     "tolerations": {
-      "description": "Pod tolerations. Legacy empty-object defaults are accepted.",
+      "description": "Pod tolerations. An empty object is also accepted for compatibility.",
+      "default": [],
       "oneOf": [
         {
           "type": "array",
@@ -610,6 +860,10 @@
     "envFromSecrets": {
       "description": "Legacy environment source configuration for a Secret.",
       "type": "object",
+      "properties": {
+        "enableEnvFrom": { "type": "boolean", "default": false },
+        "secretName": { "type": "string", "default": "example-external-secret" }
+      },
       "additionalProperties": true
     },
     "envFrom": {
@@ -624,6 +878,20 @@
     "envSecrets": {
       "description": "Environment variables loaded from individual Secret keys.",
       "type": "object",
+      "properties": {
+        "enableEnv": { "type": "boolean", "default": false },
+        "envs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "secretName": { "type": "string" },
+              "secretKey": { "type": "string" }
+            }
+          }
+        }
+      },
       "additionalProperties": true
     },
     "externalSecrets": {
@@ -744,6 +1012,124 @@
     }
   },
   "definitions": {
+    "namespace": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "networkIngress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": { "$ref": "#/definitions/networkPeers" },
+          "ports": { "$ref": "#/definitions/networkPorts" }
+        }
+      }
+    },
+    "networkEgress": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "to": { "$ref": "#/definitions/networkPeers" },
+          "ports": { "$ref": "#/definitions/networkPorts" }
+        }
+      }
+    },
+    "networkSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "matchLabels": { "type": "object", "additionalProperties": { "type": "string" } },
+        "matchExpressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "operator"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "operator": { "enum": ["In", "NotIn", "Exists", "DoesNotExist"] },
+              "values": { "type": "array", "items": { "type": "string" } }
+            },
+            "if": { "properties": { "operator": { "enum": ["In", "NotIn"] } } },
+            "then": { "required": ["values"], "properties": { "values": { "minItems": 1 } } },
+            "else": { "properties": { "values": { "maxItems": 0 } } }
+          }
+        }
+      }
+    },
+    "networkPeers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "podSelector": { "$ref": "#/definitions/networkSelector" },
+          "namespaceSelector": { "$ref": "#/definitions/networkSelector" },
+          "ipBlock": {
+            "type": "object",
+            "required": ["cidr"],
+            "additionalProperties": false,
+            "properties": {
+              "cidr": { "type": "string", "minLength": 1 },
+              "except": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "if": { "required": ["ipBlock"] },
+        "then": { "maxProperties": 1 }
+      }
+    },
+    "networkPorts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "protocol": { "enum": ["TCP", "UDP", "SCTP"] },
+          "port": { "$ref": "#/definitions/port" },
+          "endPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "if": { "required": ["endPort"] },
+        "then": { "required": ["port"], "properties": { "port": { "type": "integer" } } }
+      }
+    },
+    "resourceName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+    },
+    "networkMetadata": {
+      "type": "object",
+      "description": "Optional object metadata. The map key supplies metadata.name.",
+      "not": {
+        "required": [
+          "name"
+        ]
+      },
+      "properties": {
+        "namespace": { "$ref": "#/definitions/namespace" },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "containerPort": {
       "type": "object",
       "additionalProperties": true,

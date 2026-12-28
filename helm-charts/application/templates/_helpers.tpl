@@ -28,6 +28,11 @@ app.kubernetes.io/name: {{ include "application.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- define "application.networkMetadata" -}}
+{{- $metadata := dict "name" .name "labels" (include "application.labels" .root | fromYaml) -}}
+{{- toYaml (mergeOverwrite $metadata (default dict .metadata)) -}}
+{{- end }}
+
 {{- define "application.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "application.fullname" .) .Values.serviceAccount.name }}

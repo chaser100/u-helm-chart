@@ -1,0 +1,22 @@
+{{- range $name, $policy := .Values.httpRoutePolicies }}
+{{- $apiVersion := default "gateway.kgateway.dev/v1alpha1" $policy.apiVersion }}
+{{- $kind := default "TrafficPolicy" $policy.kind }}
+{{- if and (eq $apiVersion "apisix.apache.org/v1alpha1") (eq $kind "HTTPRoutePolicy") }}
+  {{- if not (or $policy.routeName $policy.spec.targetRefs) }}
+    {{- fail (printf "httpRoutePolicies.%s requires routeName or spec.targetRefs for APISIX" $name) }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: {{ $apiVersion }}
+kind: {{ $kind }}
+metadata:
+  {{- include "application.networkMetadata" (dict "root" $ "name" $name "metadata" $policy.metadata) | nindent 2 }}
+spec:
+  {{- with $policy.routeName }}
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ . | quote }}
+  {{- end }}
+  {{- toYaml $policy.spec | nindent 2 }}
+{{- end }}

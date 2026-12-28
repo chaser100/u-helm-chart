@@ -2,6 +2,54 @@ apiVersion: v1
 entries:
   application:
   - annotations:
+      artifacthub.io/changes: |
+        - kind: added
+          description: Configure multiple HTTPRoutes, controller-specific route policies and Kubernetes NetworkPolicies.
+        - kind: changed
+          description: Project links point to GitHub documentation and tested examples.
+      artifacthub.io/displayName: Universal Helm Chart
+      artifacthub.io/license: MIT
+      artifacthub.io/links: |
+        - name: Configuration reference
+          url: https://github.com/chaser100/u-helm-chart/blob/main/docs/configuration.md
+        - name: Upgrade guide
+          url: https://github.com/chaser100/u-helm-chart/blob/main/docs/upgrading.md
+        - name: Tested examples
+          url: https://github.com/chaser100/u-helm-chart/tree/main/helm-charts/application/tests
+    apiVersion: v2
+    appVersion: 0.1.6
+    created: "2026-12-28T14:21:41.013456644+03:00"
+    description: Universal Helm chart for deploying applications to Kubernetes
+    digest: e53154ec91288f847fff38f4b2d55898796296d82052194722ecf23acd518c6e
+    home: https://github.com/chaser100/u-helm-chart
+    keywords:
+    - universal-helm-chart
+    - reusable-helm-chart
+    - generic-helm-chart
+    - application-helm-chart
+    - kubernetes
+    - helm
+    - gitops
+    - argocd
+    - gateway-api
+    - httproute
+    - httproutepolicy
+    - kgateway
+    - networkpolicy
+    - prometheus
+    - service-monitor
+    - observability
+    maintainers:
+    - email: v.lochashvili@protonmail.com
+      name: Vyacheslav Lochashvili
+    name: application
+    sources:
+    - https://github.com/chaser100/u-helm-chart
+    type: application
+    urls:
+    - https://chaser100.github.io/u-helm-chart/application-0.4.7.tgz
+    version: 0.4.7
+  - annotations:
       artifacthub.io/displayName: Universal Helm Chart
       artifacthub.io/license: MIT
     apiVersion: v2
@@ -9,8 +57,7 @@ entries:
     created: "2026-12-03T11:54:42.894876061+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: eba5a2fcbd28b81e648a4ba150a3ae2dc9cf494a035d7b58cbd8bd2415a8d7b9
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -42,8 +89,7 @@ entries:
     created: "2026-09-23T12:17:00.227150635+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 3140055205b82408b0abdf7adc4bc68ccac9707c2c85ecc83c707f7180ff1886
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -75,8 +121,7 @@ entries:
     created: "2026-09-23T12:17:00.226528239+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: fcb1f95c5cbf1ee139310705679aa9bd8d7b25be8592b981e643b0ce099c2009
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -108,8 +153,7 @@ entries:
     created: "2026-09-23T12:17:00.225914127+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 8711d32ac78e8e167190563aa3647b22dd5786246d16844656b35c8245fc86fb
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -141,8 +185,7 @@ entries:
     created: "2026-09-23T12:17:00.224814579+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 817c92c065d763533ae9e9b92975a4cc240b6ceac6d0e9b9678a3797d086a54e
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -174,8 +217,7 @@ entries:
     created: "2026-09-23T12:17:00.223815795+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 92f052528ac0a734782e0de43533aa2edd8565146c73e942eeac9c2fdc152c7f
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -207,8 +249,7 @@ entries:
     created: "2026-09-23T12:17:00.222782991+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 82ac10370e4153a02aa8d7c5d501e0e7facf5f8f5624a5de3e1c1d81d10c40a7
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -240,8 +281,7 @@ entries:
     created: "2026-09-23T12:17:00.221686123+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: ad55f6b93b6c13960fb1b01de393248764428d51c0bd5acef79210f251c0ef9d
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -273,8 +313,7 @@ entries:
     created: "2026-09-23T12:17:00.220682233+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 28c9b83f74c83b2eceb2d795a21cd1ec862facc384525b9ba81452501d3f8c3f
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -306,8 +345,7 @@ entries:
     created: "2026-09-23T12:17:00.219646712+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: 16720797523f8f9b8a1d925f1d1bc70c9513bcf9b24f79a0425aa331f151ab1c
-    home: https://helm.networkcat89.com
-    icon: https://helm.networkcat89.com/favicon.svg
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -336,7 +374,7 @@ entries:
     created: "2026-09-23T12:17:00.218585842+03:00"
     description: Universal Helm chart for deploying applications to Kubernetes
     digest: f7d8f03f35d7a83df39231c25c1ba4ea76f67549d9d06bc7dfb10b6d5cb455a9
-    home: https://helm.networkcat89.com
+    home: https://github.com/chaser100/u-helm-chart
     keywords:
     - universal-helm-chart
     - reusable-helm-chart
@@ -713,4 +751,4 @@ entries:
     urls:
     - https://chaser100.github.io/u-helm-chart/application-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T11:54:42.89348153+03:00"
+generated: "2026-12-28T14:21:41.012181641+03:00"

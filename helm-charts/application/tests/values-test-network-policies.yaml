@@ -1,0 +1,36 @@
+networkPolicies:
+  block-egress:
+    spec:
+      podSelector:
+        matchLabels:
+          component: offline
+      policyTypes: [Egress]
+      egress: []
+  from-gateways:
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: gateways
+        ports:
+          - protocol: TCP
+            port: 80
+  worker-egress:
+    metadata:
+      labels:
+        team: backend
+    spec:
+      podSelector:
+        matchExpressions:
+          - key: component
+            operator: In
+            values: [worker]
+      policyTypes: [Egress]
+      egress:
+        - to:
+            - ipBlock:
+                cidr: 10.1.0.0/16
+                except: [10.1.2.0/24]
+          ports:
+            - protocol: TCP
+              port: 443
